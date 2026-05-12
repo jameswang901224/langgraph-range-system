@@ -139,6 +139,20 @@ const THREAD_ID = "{{thread_id}}";
 let currentBlueprint = null;
 let eventSource = null;
 
+// Check if build state exists on page load
+async function checkBuildExists() {
+    try {
+        const resp = await fetch(`/api/build/${THREAD_ID}/state`);
+        if (resp.status === 404) {
+            showError('构建任务不存在或已过期，请返回首页重新开始。');
+            return false;
+        }
+        return true;
+    } catch (e) {
+        return true; // Optimistically try SSE anyway
+    }
+}
+
 // Connect to SSE
 function connectSSE() {
     eventSource = new EventSource(`/api/build/${THREAD_ID}/stream`);
@@ -176,12 +190,23 @@ function connectSSE() {
         addLog(`错误: ${data.message}`);
     });
 
+    eventSource.addEventListener('not_found', function(e) {
+        const data = JSON.parse(e.data);
+        showError(data.message);
+        addLog(`错误: ${data.message}`);
+    });
+
     eventSource.addEventListener('ping', function() {
         // keepalive
     });
 
+    let sseRetries = 0;
     eventSource.onerror = function() {
-        // Will auto-reconnect
+        sseRetries++;
+        if (sseRetries > 3) {
+            addLog('SSE 连接多次失败，请刷新页面或返回首页重新开始');
+            eventSource.close();
+        }
     };
 }
 
@@ -404,6 +429,8 @@ function showError(msg) {
 }
 
 // Initialize
-connectSSE();
+checkBuildExists().then(function(exists) {
+    if (exists) connectSSE();
+});
 </script>
 {% endblock %}

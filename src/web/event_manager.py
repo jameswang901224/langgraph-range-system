@@ -25,6 +25,7 @@ async def get_event_stream(thread_id: str):
     """Generator that yields events from the build's queue."""
     queue = _build_events.get(thread_id)
     if queue is None:
+        yield {"event": "not_found", "data": {"message": "构建任务不存在或已过期，请返回首页重新开始。"}}
         return
 
     try:
