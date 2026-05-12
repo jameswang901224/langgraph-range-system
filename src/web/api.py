@@ -87,15 +87,15 @@ def _run_graph_sync(
                     }, loop)
                     continue
 
+                # Always push node_update for every executed node (for progress UI)
                 update_data = {
                     k: v for k, v in value.items()
                     if v is not None and k not in ("query_params", "knowledge_data")
                 }
-                if update_data:
-                    _push_safe(thread_id, "node_update", {
-                        "node": node_name,
-                        "data": _serialize(update_data),
-                    }, loop)
+                _push_safe(thread_id, "node_update", {
+                    "node": node_name,
+                    "data": _serialize(update_data) if update_data else {},
+                }, loop)
 
         # After stream ends, check if we're paused on an interrupt
         _check_interrupt_sync(thread_id, graph, config, loop)
@@ -147,11 +147,10 @@ def _resume_graph_sync(
                     k: v for k, v in value.items()
                     if v is not None and k not in ("query_params", "knowledge_data")
                 }
-                if update_data:
-                    _push_safe(thread_id, "node_update", {
-                        "node": node_name,
-                        "data": _serialize(update_data),
-                    }, loop)
+                _push_safe(thread_id, "node_update", {
+                    "node": node_name,
+                    "data": _serialize(update_data) if update_data else {},
+                }, loop)
 
         # Check for nested interrupts
         _check_interrupt_sync(thread_id, graph, config, loop)

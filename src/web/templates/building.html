@@ -159,7 +159,13 @@ function connectSSE() {
 
     eventSource.addEventListener('node_update', function(e) {
         const data = JSON.parse(e.data);
-        addLog(`[${data.node}] ${JSON.stringify(data.data)}`);
+        const nodeLabel = data.node;
+        const hasData = Object.keys(data.data || {}).length > 0;
+        if (hasData) {
+            addLog(`[${nodeLabel}] ${JSON.stringify(data.data)}`);
+        } else {
+            addLog(`[${nodeLabel}] 执行完成`);
+        }
         updateStep(data.node, 'done');
     });
 
