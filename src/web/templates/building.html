@@ -1,0 +1,409 @@
+{% extends "base.html" %}
+{% block title %}构建中 — 网络靶场智能构建系统{% endblock %}
+{% block content %}
+
+<div class="fade-in max-w-6xl mx-auto">
+    <!-- Header -->
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-cyber-400" id="pageTitle">靶场构建中...</h1>
+        <p class="text-gray-400 text-sm mt-1" id="statusText">正在解析指令并查询相关知识...</p>
+    </div>
+
+    <!-- Progress Steps -->
+    <div class="bg-gray-800 rounded-xl p-6 border border-gray-700 mb-6">
+        <div class="flex items-center justify-between" id="progressSteps">
+            {% set steps = [
+                ("input_parser", "解析指令"),
+                ("knowledge_query", "知识查询"),
+                ("knowledge_check", "完整性校验"),
+                ("blueprint_gen", "生成蓝图"),
+                ("human_review", "人工审核"),
+                ("compliance_check", "合规检测"),
+                ("range_construct", "靶场构建"),
+            ] %}
+            {% for key, label in steps %}
+            <div class="flex flex-col items-center" style="width:12%">
+                <div id="step-{{key}}" class="w-10 h-10 rounded-full step-pending flex items-center justify-center text-sm font-bold transition-all duration-300">
+                    {{loop.index}}
+                </div>
+                <span class="text-xs mt-1 text-gray-500 text-center">{{label}}</span>
+            </div>
+            {% if not loop.last %}
+            <div class="flex-1 h-0.5 bg-gray-700 mx-1" id="connector-{{key}}"></div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Status Log -->
+    <div class="bg-gray-800 rounded-xl p-6 border border-gray-700 mb-6" id="statusSection">
+        <h2 class="text-lg font-semibold mb-3">执行日志</h2>
+        <div id="logArea" class="space-y-2 max-h-60 overflow-y-auto text-sm font-mono">
+            <div class="text-gray-500 pulse-dot">等待构建开始...</div>
+        </div>
+    </div>
+
+    <!-- Blueprint Review Section (hidden initially) -->
+    <div id="reviewSection" class="hidden fade-in">
+        <div class="bg-gray-800 rounded-xl p-6 border border-cyber-500/50 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold text-cyber-400">靶场蓝图审核</h2>
+                <span class="px-3 py-1 bg-yellow-500/20 text-yellow-400 rounded-full text-sm">等待审核</span>
+            </div>
+
+            <!-- Blueprint Overview -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <!-- Left: Overview + Steps + Nodes -->
+                <div class="space-y-4">
+                    <!-- Attack Overview -->
+                    <div class="bg-gray-900 rounded-lg p-4">
+                        <h3 class="text-sm font-semibold text-gray-300 uppercase mb-3">攻击概览</h3>
+                        <div class="space-y-2 text-sm" id="blueprintOverview">
+                            <div class="flex justify-between"><span class="text-gray-400">靶场名称:</span><span id="bpName" class="text-white font-medium"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-400">攻击方:</span><span id="bpActor" class="text-red-400"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-400">目标行业:</span><span id="bpIndustry" class="text-yellow-400"></span></div>
+                            <div class="flex justify-between"><span class="text-gray-400">预估时长:</span><span id="bpDuration" class="text-cyber-400"></span></div>
+                        </div>
+                    </div>
+
+                    <!-- Attack Chain -->
+                    <div class="bg-gray-900 rounded-lg p-4">
+                        <h3 class="text-sm font-semibold text-gray-300 uppercase mb-3">攻击步骤链</h3>
+                        <div id="attackChain" class="space-y-1"></div>
+                    </div>
+
+                    <!-- Node List -->
+                    <div class="bg-gray-900 rounded-lg p-4">
+                        <h3 class="text-sm font-semibold text-gray-300 uppercase mb-3">节点清单</h3>
+                        <div id="nodeList" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- Right: Topology + Attack Steps Detail -->
+                <div class="space-y-4">
+                    <!-- Network Topology -->
+                    <div class="bg-gray-900 rounded-lg p-4">
+                        <h3 class="text-sm font-semibold text-gray-300 uppercase mb-3">网络拓扑</h3>
+                        <div id="topology" class="text-xs font-mono leading-relaxed"></div>
+                    </div>
+
+                    <!-- Attack Steps Detail -->
+                    <div class="bg-gray-900 rounded-lg p-4">
+                        <h3 class="text-sm font-semibold text-gray-300 uppercase mb-3">攻击步骤详情</h3>
+                        <div id="attackSteps" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Success Criteria -->
+                    <div class="bg-gray-900 rounded-lg p-4">
+                        <h3 class="text-sm font-semibold text-gray-300 uppercase mb-3">成功标准</h3>
+                        <ul id="successCriteria" class="list-disc list-inside text-sm text-gray-300 space-y-1"></ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center justify-center gap-4 pt-4 border-t border-gray-700">
+                <button onclick="reviewApprove()"
+                    class="px-8 py-3 bg-cyber-600 hover:bg-cyber-700 text-white font-semibold rounded-lg transition">
+                    ✓ 审核通过
+                </button>
+                <button onclick="reviewModify()"
+                    class="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition">
+                    ✏ 修改建议
+                </button>
+                <button onclick="reviewCancel()"
+                    class="px-8 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition">
+                    ✕ 取消构建
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Compliance Issues Section (hidden initially) -->
+    <div id="complianceSection" class="hidden fade-in">
+        <div class="bg-gray-800 rounded-xl p-6 border border-yellow-500/50 mb-6">
+            <h2 class="text-lg font-bold text-yellow-400 mb-3">⚠ 合规检测提示</h2>
+            <div id="complianceIssues" class="space-y-2"></div>
+            <p class="text-sm text-gray-400 mt-3">系统已检测到上述问题，请修改蓝图后重新提交审核。</p>
+        </div>
+    </div>
+
+    <!-- Result Section (hidden initially) -->
+    <div id="resultSection" class="hidden fade-in">
+        <div id="resultContent" class="bg-gray-800 rounded-xl p-6 border border-gray-700"></div>
+    </div>
+</div>
+
+<script>
+const THREAD_ID = "{{thread_id}}";
+let currentBlueprint = null;
+let eventSource = null;
+
+// Connect to SSE
+function connectSSE() {
+    eventSource = new EventSource(`/api/build/${THREAD_ID}/stream`);
+
+    eventSource.addEventListener('node_update', function(e) {
+        const data = JSON.parse(e.data);
+        addLog(`[${data.node}] ${JSON.stringify(data.data)}`);
+        updateStep(data.node, 'done');
+    });
+
+    eventSource.addEventListener('awaiting_review', function(e) {
+        const data = JSON.parse(e.data);
+        currentBlueprint = data.blueprint;
+        showReview();
+        updateStep('human_review', 'active');
+    });
+
+    eventSource.addEventListener('compliance_issue', function(e) {
+        const data = JSON.parse(e.data);
+        showComplianceIssues(data.issues);
+        updateStep('compliance_check', 'error');
+    });
+
+    eventSource.addEventListener('complete', function(e) {
+        const data = JSON.parse(e.data);
+        showResult(data);
+        addLog(`完成: ${data.message}`);
+        document.getElementById('pageTitle').textContent = '构建完成';
+        document.getElementById('statusText').textContent = '';
+    });
+
+    eventSource.addEventListener('error', function(e) {
+        const data = JSON.parse(e.data);
+        showError(data.message);
+        addLog(`错误: ${data.message}`);
+    });
+
+    eventSource.addEventListener('ping', function() {
+        // keepalive
+    });
+
+    eventSource.onerror = function() {
+        // Will auto-reconnect
+    };
+}
+
+// Step visualization
+function updateStep(nodeKey, status) {
+    const el = document.getElementById(`step-${nodeKey}`);
+    if (!el) return;
+    el.className = `w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-300 step-${status}`;
+    el.style.animation = status === 'active' ? 'pulse 1.5s infinite' : 'none';
+
+    // Update connector from previous step
+    const prevNode = getPrevNode(nodeKey);
+    if (prevNode) {
+        const conn = document.getElementById(`connector-${prevNode}`);
+        if (conn && status !== 'error') conn.className = 'flex-1 h-0.5 bg-cyber-500 mx-1';
+    }
+}
+
+function getPrevNode(nodeKey) {
+    const order = ['input_parser','knowledge_query','knowledge_check','blueprint_gen','human_review','compliance_check','range_construct'];
+    const idx = order.indexOf(nodeKey);
+    return idx > 0 ? order[idx-1] : null;
+}
+
+// Log
+function addLog(msg) {
+    const area = document.getElementById('logArea');
+    const div = document.createElement('div');
+    div.className = 'text-gray-300';
+    div.textContent = `> ${msg}`;
+    area.appendChild(div);
+    area.scrollTop = area.scrollHeight;
+    if (area.querySelector('.pulse-dot')) {
+        area.querySelector('.pulse-dot').remove();
+    }
+}
+
+// Blueprint Review
+function showReview() {
+    const bp = currentBlueprint;
+    if (!bp) return;
+    document.getElementById('bpName').textContent = bp.name || '-';
+    document.getElementById('bpActor').textContent = bp.attack_actor || '-';
+    document.getElementById('bpIndustry').textContent = bp.target_industry || '-';
+    document.getElementById('bpDuration').textContent = bp.estimated_duration || '-';
+
+    // Attack chain
+    const chain = document.getElementById('attackChain');
+    chain.innerHTML = '';
+    const phases = ['reconnaissance','weaponization','delivery','exploitation','installation','command_and_control','actions_on_objectives'];
+    const phaseLabels = {'reconnaissance':'信息收集','weaponization':'武器构建','delivery':'投递','exploitation':'漏洞利用','installation':'安装植入','command_and_control':'C2通信','actions_on_objectives':'目标行动'};
+    phases.forEach(p => {
+        const hasStep = bp.attack_steps && bp.attack_steps.some(s => s.phase === phaseLabels[p] || s.phase === p);
+        const div = document.createElement('div');
+        div.className = `flex items-center gap-2 text-sm ${hasStep ? 'text-cyber-400' : 'text-gray-600'}`;
+        div.innerHTML = `<span class="w-2 h-2 rounded-full ${hasStep ? 'bg-cyber-500' : 'bg-gray-600'}"></span> ${phaseLabels[p] || p}`;
+        chain.appendChild(div);
+    });
+
+    // Node list
+    const nodeList = document.getElementById('nodeList');
+    nodeList.innerHTML = '';
+    if (bp.nodes) {
+        bp.nodes.forEach(n => {
+            const div = document.createElement('div');
+            div.className = 'flex items-center justify-between text-sm bg-gray-800 rounded p-2';
+            div.innerHTML = `<span class="text-cybe-400 font-medium">${n.name}</span>
+                <span class="text-gray-400">${n.role}</span>
+                <span class="text-gray-500">${n.ip_address}</span>
+                <span class="text-gray-500">${n.os}</span>`;
+            nodeList.appendChild(div);
+        });
+    }
+
+    // Topology
+    const topo = document.getElementById('topology');
+    topo.innerHTML = '';
+    if (bp.network_segments) {
+        bp.network_segments.forEach(seg => {
+            const segDiv = document.createElement('div');
+            segDiv.className = 'mb-3';
+            let html = `<div class="text-cyber-400 font-bold mb-1">${seg.name} (${seg.cidr}) — ${seg.purpose}</div>`;
+            const segNodes = (bp.nodes || []).filter(n => n.segment === seg.name);
+            if (segNodes.length > 0) {
+                html += '<div class="ml-4 space-y-1">';
+                segNodes.forEach(n => {
+                    html += `<div class="flex items-center gap-2">
+                        <span class="text-gray-300">└─ ${n.name}</span>
+                        <span class="text-gray-500">${n.ip_address}</span>
+                        <span class="text-gray-600">[${n.role}]</span>
+                    </div>`;
+                });
+                html += '</div>';
+            }
+            segDiv.innerHTML = html;
+            topo.appendChild(segDiv);
+        });
+    }
+
+    // Attack Steps Detail
+    const steps = document.getElementById('attackSteps');
+    steps.innerHTML = '';
+    if (bp.attack_steps) {
+        bp.attack_steps.forEach(s => {
+            const div = document.createElement('div');
+            div.className = 'bg-gray-800 rounded p-2 text-sm flex items-center gap-3';
+            div.innerHTML = `<span class="text-cyber-400 font-medium w-20">[${s.phase}]</span>
+                <span class="text-gray-200">${s.action}</span>
+                <span class="text-gray-400">→</span>
+                <span class="text-yellow-400">${s.target}</span>
+                ${s.tool ? `<span class="text-gray-500">(${s.tool})</span>` : ''}`;
+            steps.appendChild(div);
+        });
+    }
+
+    // Success Criteria
+    const criteria = document.getElementById('successCriteria');
+    criteria.innerHTML = '';
+    if (bp.success_criteria) {
+        bp.success_criteria.forEach(c => {
+            const li = document.createElement('li');
+            li.textContent = c;
+            criteria.appendChild(li);
+        });
+    }
+
+    document.getElementById('reviewSection').classList.remove('hidden');
+    document.getElementById('pageTitle').textContent = '等待蓝图审核';
+    document.getElementById('statusText').textContent = '请审核靶场蓝图后继续';
+    document.getElementById('reviewSection').scrollIntoView({behavior: 'smooth'});
+}
+
+// Review Actions
+async function reviewApprove() {
+    eventSource.close();
+    await resumeBuild({type: 'approve'});
+}
+
+async function reviewModify() {
+    const mods = prompt('请输入修改建议:');
+    if (mods === null) return;
+    eventSource.close();
+    await resumeBuild({type: 'modify', modifications: mods || '请优化'});
+}
+
+async function reviewCancel() {
+    if (!confirm('确定要取消构建吗？')) return;
+    eventSource.close();
+    await resumeBuild({type: 'cancel'});
+}
+
+async function resumeBuild(data) {
+    document.getElementById('reviewSection').classList.add('hidden');
+    document.getElementById('pageTitle').textContent = '处理中...';
+    document.getElementById('statusText').textContent = '正在根据您的选择继续处理';
+
+    try {
+        await fetch(`/api/build/${THREAD_ID}/resume`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data),
+        });
+        connectSSE();
+    } catch (err) {
+        alert('操作失败: ' + err.message);
+    }
+}
+
+// Compliance Issues
+function showComplianceIssues(issues) {
+    const section = document.getElementById('complianceSection');
+    const list = document.getElementById('complianceIssues');
+    list.innerHTML = '';
+    issues.forEach(issue => {
+        const div = document.createElement('div');
+        div.className = 'flex items-start gap-2 text-yellow-300 text-sm';
+        div.innerHTML = `⚠ ${issue}`;
+        list.appendChild(div);
+    });
+    section.classList.remove('hidden');
+}
+
+// Result
+function showResult(data) {
+    const section = document.getElementById('resultSection');
+    const content = document.getElementById('resultContent');
+    const msg = data.message || '';
+
+    const isSuccess = msg.includes('成功') || data.node === 'notify_success';
+    const isFailure = msg.includes('失败') || msg.includes('错误') || data.node === 'notify_failure';
+
+    let color = 'gray';
+    if (isSuccess) color = 'cyber';
+    if (isFailure) color = 'red';
+
+    content.innerHTML = `
+        <div class="text-center">
+            <div class="text-6xl mb-4">${isSuccess ? '✅' : '❌'}</div>
+            <h2 class="text-2xl font-bold text-${color}-400 mb-4">${isSuccess ? '构建成功' : '构建失败'}</h2>
+            <div class="text-left bg-gray-900 rounded-lg p-4 text-sm font-mono text-gray-300 whitespace-pre-wrap max-h-96 overflow-y-auto">${msg}</div>
+            <a href="/" class="inline-block mt-6 px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white transition">返回首页</a>
+        </div>
+    `;
+    section.classList.remove('hidden');
+    section.scrollIntoView({behavior: 'smooth'});
+}
+
+function showError(msg) {
+    const section = document.getElementById('resultSection');
+    const content = document.getElementById('resultContent');
+    content.innerHTML = `
+        <div class="text-center">
+            <div class="text-6xl mb-4">❌</div>
+            <h2 class="text-2xl font-bold text-red-400 mb-4">构建异常</h2>
+            <div class="text-left bg-gray-900 rounded-lg p-4 text-sm text-red-300">${msg}</div>
+            <a href="/" class="inline-block mt-6 px-6 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white transition">返回首页</a>
+        </div>
+    `;
+    section.classList.remove('hidden');
+}
+
+// Initialize
+connectSSE();
+</script>
+{% endblock %}
